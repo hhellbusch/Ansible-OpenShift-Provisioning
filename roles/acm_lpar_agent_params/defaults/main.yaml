@@ -1,0 +1,8 @@
+---
+acm_lpar_agent_workdir: "{{ acm.ansible_workdir | default('/root/ansible_workdir') }}"
+
+acm_lpar_rootfs_url: >-
+  http://{{ env.bastion.networking.internal_ip if (node.networking.mode | lower == 'hipersocket')
+  else env.bastion.networking.ip }}:{{ acm.http_port | default(8080) }}/rootfs.img
+
+acm_lpar_nameserver: "{{ acm.nameserver | default(env.cluster.networking.nameserver1) }}"

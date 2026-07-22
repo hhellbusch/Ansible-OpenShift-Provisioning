@@ -1,0 +1,79 @@
+---
+- name: Load LPAR host variables
+  ansible.builtin.include_vars:
+    file: "{{ inventory_dir }}/host_vars/{{ acm_lpar_hostname }}.yaml"
+    name: node
+
+- name: Configure bastion HiperSockets for LPAR agent boot
+  ansible.builtin.include_role:
+    name: lpar_hipersockets_bastion
+  vars:
+    lpar_hipersockets_bastion_subchannels: "{{ node.lpar.networking.nic.card1.dev_num }}"
+    lpar_hipersockets_bastion_internal_ip: "{{ env.bastion.networking.internal_ip }}"
+    lpar_hipersockets_bastion_ifname: "{{ node.networking.device1 }}"
+    lpar_hipersockets_bastion_egress_interface: "{{ env.cluster.networking.interface }}"
+  when: node.networking.mode | lower == 'hipersocket'
+
+- name: Boot LPAR for ACM agent registration
+  block:
+    - name: Template boot_lpar.py helper
+      ansible.builtin.template:
+        src: "{{ playbook_dir }}/../roles/boot_LPAR/templates/boot_lpar.py"
+        dest: "{{ acm.ansible_workdir | default('/root/ansible_workdir') }}/boot_lpar.py"
+        mode: "0644"
+
+    - name: Set live disk lun fact
+      ansible.builtin.set_fact:
+        live_disk_lun: >-
+          {{ node.lpar.livedisk.lun
+          if (node.lpar.livedisk.lun is defined and node.lpar.livedisk.lun is not none)
+          else 'na' }}
+
+    - name: Set live disk wwpn fact
+      ansible.builtin.set_fact:
+        live_disk_wwpn: >-
+          {{ node.lpar.livedisk.wwpn
+          if (node.lpar.livedisk.wwpn is defined and node.lpar.livedisk.wwpn is not none)
+          else 'na' }}
+
+    - name: Set netset network device
+      ansible.builtin.set_fact:
+        netset_network_device: >-
+          {{
+          node.lpar.networking.nic.osa_card.dev_num
+          if node.networking.mode | lower == 'hipersocket'
+          and node.lpar.networking.nic.osa_card is defined
+          and node.lpar.networking.nic.osa_card.dev_num is defined
+          and node.lpar.networking.nic.osa_card.dev_num
+          else node.lpar.networking.nic.card1.dev_num
+          }}
+
+    - name: Boot LPAR via HMC with hub-staged kernel and agent parm
+      ansible.builtin.shell: |
+        python3 {{ acm.ansible_workdir | default('/root/ansible_workdir') }}/boot_lpar.py \
+        --cpcname {{ node.cpc_name }} \
+        --lparname {{ node.lpar.name }} \
+        --hmchost {{ node.hmc.host }} \
+        --hmcuser {{ node.hmc.auth.user }} \
+        --hmcpass {{ node.hmc.auth.pass }} \
+        --cpu {{ node.lpar.ifl.count }} \
+        --memory {{ node.lpar.ifl.initial_memory }} \
+        --kernel http://{{ env.bastion.networking.ip }}:{{ acm.http_port | default(8080) }}/kernel.img \
+        --initrd http://{{ env.bastion.networking.ip }}:{{ acm.http_port | default(8080) }}/initrd.img \
+        --livedisktype {{ node.lpar.livedisk.livedisktype }} \
+        {% if node.lpar.dpm_enabled == 'True' %}
+        --dpm_enabled {{ node.lpar.dpm_enabled }} \
+        --livediskuuid {{ node.lpar.livedisk.livediskuuid }} \
+        {% elif node.lpar.dpm_enabled == 'False' %}
+        --devicenr {{ node.lpar.livedisk.devicenr }} \
+        --livedisklun {{ live_disk_lun }} \
+        --livediskwwpn {{ live_disk_wwpn }} \
+        {% endif %}
+        --netset_ip {{ node.networking.ip }} \
+        --netset_gateway {{ node.networking.gateway }} \
+        --netset_network_type osa \
+        --netset_network_device "{{ netset_network_device }}" \
+        --netset_password {{ node.lpar.livedisk.livedisk_root_pass }} \
+        --netset_dns "{{ node.networking.nameserver1 }},{{ node.networking.nameserver2 | default('') }}" \
+        --log_level DEBUG \
+        --cmdline "$(cat {{ acm.ansible_workdir | default('/root/ansible_workdir') }}/agent-{{ acm_lpar_hostname }}.parm)"

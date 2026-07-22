@@ -1,0 +1,123 @@
+---
+# CIM-driven ABI LPAR — boot agents from hub InfraEnv artifacts.
+#
+# Prerequisites:
+#   - Hub: ClusterDeployment, AgentClusterInstall, InfraEnv (cpuArchitecture: s390x)
+#   - Bastion: oc/kubeconfig access to hub (acm.kubeconfig)
+#   - inventory: acm.lpar_nodes list matches host_vars/*.yaml
+#   - installation_type: lpar
+#
+# Does NOT run openshift-install or approve agents — hub CIM handles install after registration.
+
+- name: Stage hub InfraEnv boot artifacts on bastion
+  hosts: bastion
+  become: true
+  gather_facts: false
+  vars_files:
+    - "{{ inventory_dir }}/group_vars/all.yaml"
+    - "{{ inventory_dir }}/group_vars/secrets.yaml"
+  roles:
+    - role: acm_infraenv_artifacts
+      when: acm.enabled | default(false)
+
+- name: Ensure httpd serves rootfs for LPAR boot
+  hosts: bastion
+  become: true
+  gather_facts: false
+  vars_files:
+    - "{{ inventory_dir }}/group_vars/all.yaml"
+  tasks:
+    - name: Install and configure httpd on port 8080
+      when: acm.enabled | default(false)
+      block:
+        - name: Install apache httpd
+          ansible.builtin.package:
+            name: httpd
+            state: present
+
+        - name: Bind httpd to port 8080
+          ansible.builtin.lineinfile:
+            path: /etc/httpd/conf/httpd.conf
+            regexp: ^Listen 80
+            line: "Listen {{ acm.http_port | default(8080) }}"
+
+        - name: Allow http traffic on bastion firewall
+          ansible.posix.firewalld:
+            port: "{{ acm.http_port | default(8080) }}/tcp"
+            permanent: true
+            state: enabled
+            zone: public
+
+        - name: Start httpd
+          ansible.builtin.service:
+            name: httpd
+            state: started
+            enabled: true
+
+- name: Generate agent parm files for LPAR nodes
+  hosts: bastion
+  become: true
+  gather_facts: false
+  vars_files:
+    - "{{ inventory_dir }}/group_vars/all.yaml"
+    - "{{ inventory_dir }}/group_vars/secrets.yaml"
+  tasks:
+    - name: Generate parm file per LPAR host
+      ansible.builtin.include_role:
+        name: acm_lpar_agent_params
+      vars:
+        acm_lpar_hostname: "{{ item }}"
+      loop: "{{ acm.lpar_nodes }}"
+      when: acm.enabled | default(false)
+
+- name: Boot LPARs for ACM agent registration
+  hosts: bastion
+  become: true
+  gather_facts: false
+  vars_files:
+    - "{{ inventory_dir }}/group_vars/all.yaml"
+    - "{{ inventory_dir }}/group_vars/secrets.yaml"
+  tasks:
+    - name: Install tessia baselib for HMC boot
+      ansible.builtin.import_role:
+        name: install_tessia_baselib
+      when:
+        - acm.enabled | default(false)
+        - installation_type | lower == 'lpar'
+
+    - name: Boot each LPAR
+      ansible.builtin.include_role:
+        name: boot_LPAR_acm
+      vars:
+        acm_lpar_hostname: "{{ item }}"
+      loop: "{{ acm.lpar_nodes }}"
+      when: acm.enabled | default(false)
+
+- name: Wait for agents on hub
+  hosts: bastion
+  become: false
+  gather_facts: false
+  tasks:
+    - name: Wait until expected agents register
+      ansible.builtin.shell: >-
+        oc get --kubeconfig={{ acm.kubeconfig }}
+        agents -n {{ acm.cluster_namespace }} --no-headers | wc -l
+      register: acm_agent_count
+      until: acm_agent_count.stdout | int >= acm.expected_agents | int
+      retries: 40
+      delay: 15
+      changed_when: false
+      when: acm.enabled | default(false)
+
+    - name: List registered agents
+      ansible.builtin.shell: >-
+        oc get --kubeconfig={{ acm.kubeconfig }}
+        agents -n {{ acm.cluster_namespace }}
+      register: acm_agents_list
+      changed_when: false
+      when: acm.enabled | default(false)
+
+    - name: Show agents — approve on hub if not auto-approved
+      ansible.builtin.debug:
+        var: acm_agents_list.stdout_lines
+      when: acm.enabled | default(false)

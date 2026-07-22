@@ -85,8 +85,8 @@ Apply as lenses, not a checklist. Name trade-offs when they conflict.
 |-------|--------|-------|
 | **1** | Done | `hcp_approve_agent`, LPAR host_vars loop, `when:` fixes, syntax-check CI |
 | **2** | Done | `lpar_hipersockets_bastion`, `FORK.md`, `AGENTS.md` |
-| **3** | **Active** | CIM ABI: hub URL in `boot_LPAR`, #475 disk hints, optional `acm_abi_lpar_boot` playbook |
-| **4** | Deferred | HCP LPAR (`boot_LPAR_hcp` already has Phase 1 fixes), collapse `*_hcp`, virt-install role |
+| **3** | **Active** | `acm_abi_boot_lpar.yaml`, `acm_infraenv_artifacts`, `boot_LPAR_acm` |
+| **4** | Planned | Cherry-pick #475; optional HCP → shared artifact role |
 
 Details: [`REFACTORING.md`](REFACTORING.md)
 
@@ -126,6 +126,8 @@ No LPAR hardware in CI — validate logic and syntax; flag unverified runtime be
 |------|---------|
 | `hcp_approve_agent` | Wait for HCP agent, resolve disk path, patch approval |
 | `lpar_hipersockets_bastion` | Bastion HiperSockets enable, IP, forwarding, masquerade |
+| `acm_infraenv_artifacts` | Pull kernel/initrd/rootfs from hub `InfraEnv` |
+| `boot_LPAR_acm` | HMC LPAR boot for CIM-driven ABI agent registration |
 
 ---
 

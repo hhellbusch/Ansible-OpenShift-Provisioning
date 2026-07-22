@@ -1,0 +1,16 @@
+---
+# Path to kubeconfig with hub cluster-admin (or equivalent) access
+acm_kubeconfig: "{{ acm.kubeconfig }}"
+
+# Namespace where ClusterDeployment / InfraEnv live
+acm_namespace: "{{ acm.cluster_namespace }}"
+
+acm_infraenv_name: "{{ acm.infraenv_name }}"
+
+acm_pxeboot_dir: "{{ acm.pxeboot_dir | default('/root/ansible_workdir/pxeboot') }}"
+
+acm_http_root: "{{ acm.http_root | default('/var/www/html') }}"
+
+acm_http_port: "{{ acm.http_port | default(8080) }}"
+
+acm_wait_timeout: "{{ acm.wait_timeout | default(600) }}"

@@ -1,0 +1,17 @@
+---
+- name: Ensure agent work directory exists
+  ansible.builtin.file:
+    path: "{{ acm_lpar_agent_workdir }}"
+    state: directory
+    mode: "0755"
+
+- name: Load LPAR host variables
+  ansible.builtin.include_vars:
+    file: "{{ inventory_dir }}/host_vars/{{ acm_lpar_hostname }}.yaml"
+    name: node
+
+- name: Generate ACM agent parm file for LPAR
+  ansible.builtin.template:
+    src: acm-lpar-agent.parm.j2
+    dest: "{{ acm_lpar_agent_workdir }}/agent-{{ acm_lpar_hostname }}.parm"
+    mode: "0644"

@@ -240,6 +240,22 @@ abi:
   architecture: <multi|s390x>  
   boot_method: <pxe|iso>
 
+# Section 14b - ACM CIM-driven ABI on LPAR (Optional)
+# Hub runs Assisted Service; bastion fetches InfraEnv boot artifacts and boots LPARs.
+# See playbooks/acm_abi_boot_lpar.yaml and AGENTS.md.
+acm:
+  enabled: false
+  kubeconfig: /root/.kube/hub-config
+  cluster_namespace: lpar-z-01
+  infraenv_name: lpar-z-01
+  ansible_workdir: /root/ansible_workdir
+  http_port: 8080
+  nameserver: # optional; defaults to env.cluster.networking.nameserver1
+  expected_agents: 5
+  lpar_nodes:
+    - LPAR-hostname-1
+    - LPAR-hostname-2
+
 # Openshift Settings  
 # Settings like architecture, hyperthreading, network cidr, etc.
 # This is a hierachical structure having install_config as top level.

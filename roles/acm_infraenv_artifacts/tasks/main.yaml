@@ -1,0 +1,73 @@
+---
+- name: Wait for InfraEnv ImageCreated on hub
+  ansible.builtin.shell: >-
+    oc wait --kubeconfig={{ acm_kubeconfig }}
+    --for=condition=ImageCreated
+    infraenv/{{ acm_infraenv_name }}
+    -n {{ acm_namespace }}
+    --timeout={{ acm_wait_timeout }}s
+  changed_when: false
+
+- name: Ensure PXE artifact directory exists
+  ansible.builtin.file:
+    path: "{{ acm_pxeboot_dir }}"
+    state: directory
+    mode: "0755"
+
+- name: Get initrd URL from InfraEnv
+  ansible.builtin.shell: >-
+    oc get --kubeconfig={{ acm_kubeconfig }}
+    -n {{ acm_namespace }}
+    infraenv/{{ acm_infraenv_name }}
+    -o jsonpath='{.status.bootArtifacts.initrd}'
+  register: acm_infraenv_initrd_url
+  changed_when: false
+
+- name: Get kernel URL from InfraEnv
+  ansible.builtin.shell: >-
+    oc get --kubeconfig={{ acm_kubeconfig }}
+    -n {{ acm_namespace }}
+    infraenv/{{ acm_infraenv_name }}
+    -o jsonpath='{.status.bootArtifacts.kernel}'
+  register: acm_infraenv_kernel_url
+  changed_when: false
+
+- name: Get rootfs URL from InfraEnv
+  ansible.builtin.shell: >-
+    oc get --kubeconfig={{ acm_kubeconfig }}
+    -n {{ acm_namespace }}
+    infraenv/{{ acm_infraenv_name }}
+    -o jsonpath='{.status.bootArtifacts.rootfs}'
+  register: acm_infraenv_rootfs_url
+  changed_when: false
+
+- name: Download initrd from hub InfraEnv
+  ansible.builtin.get_url:
+    url: "{{ acm_infraenv_initrd_url.stdout }}"
+    dest: "{{ acm_pxeboot_dir }}/initrd.img"
+    validate_certs: false
+    timeout: 120
+
+- name: Download kernel from hub InfraEnv
+  ansible.builtin.get_url:
+    url: "{{ acm_infraenv_kernel_url.stdout }}"
+    dest: "{{ acm_pxeboot_dir }}/kernel.img"
+    validate_certs: false
+    timeout: 120
+
+- name: Download rootfs from hub InfraEnv
+  ansible.builtin.get_url:
+    url: "{{ acm_infraenv_rootfs_url.stdout }}"
+    dest: "{{ acm_http_root }}/rootfs.img"
+    validate_certs: false
+    timeout: 300
+
+- name: Publish kernel and initrd for LPAR HTTP boot
+  ansible.builtin.copy:
+    src: "{{ acm_pxeboot_dir }}/{{ item.src }}"
+    dest: "{{ acm_http_root }}/{{ item.dest }}"
+    mode: "0644"
+    remote_src: true
+  loop:
+    - { src: kernel.img, dest: kernel.img }
+    - { src: initrd.img, dest: initrd.img }
