@@ -8,7 +8,7 @@
 
 | Field | Value |
 |-------|--------|
-| **Goal** | Automate OCP on **IBM Z LPAR** (HMC → boot → cluster) |
+| **Goal** | **CIM-driven ABI on LPAR** — hub runs Assisted Service; AOP boots LPARs via HMC |
 | **Upstream** | IBM maintains feature velocity; we maintain **LPAR maintainability** |
 | **Not in scope** | Upstream PRs, z/VM-only paths, HCP KubeVirt — unless explicitly requested |
 
@@ -44,7 +44,7 @@ Refactor goal (long-term): one internal spec with adapters — **not** a single 
 | Method | Key roles |
 |--------|-----------|
 | **UPI** | `create_lpar`, `boot_LPAR`, `bastion_setup_hipersocket_LPAR` |
-| **ABI** | `boot_LPAR` + agent/live-disk flow |
+| **ABI + CIM** (chosen) | `boot_LPAR`, hub `InfraEnv` / agent registration — **no** bastion assisted-service |
 | **HCP** (LPAR workers) | `boot_LPAR_hcp`, `hcp_approve_agent` |
 
 ---
@@ -84,9 +84,9 @@ Apply as lenses, not a checklist. Name trade-offs when they conflict.
 | Phase | Status | Focus |
 |-------|--------|-------|
 | **1** | Done | `hcp_approve_agent`, LPAR host_vars loop, `when:` fixes, syntax-check CI |
-| **2** | In progress | `lpar_hipersockets_bastion` role; UPI `boot_LPAR` shell audit |
-| **3** | Planned | `boot_LPAR` / HCP boot parameterization; ABI disk hints (#475 cherry-pick) |
-| **4** | Deferred | Collapse `*_hcp`, `5_setup_bastion` vars DRY, virt-install role |
+| **2** | Done | `lpar_hipersockets_bastion`, `FORK.md`, `AGENTS.md` |
+| **3** | **Active** | CIM ABI: hub URL in `boot_LPAR`, #475 disk hints, optional `acm_abi_lpar_boot` playbook |
+| **4** | Deferred | HCP LPAR (`boot_LPAR_hcp` already has Phase 1 fixes), collapse `*_hcp`, virt-install role |
 
 Details: [`REFACTORING.md`](REFACTORING.md)
 
@@ -134,7 +134,8 @@ No LPAR hardware in CI — validate logic and syntax; flag unverified runtime be
 | Resource | URL |
 |----------|-----|
 | Upstream docs | https://ibm.github.io/Ansible-OpenShift-Provisioning/ |
-| Workspace Z domain | https://github.com/hhellbusch/my-ai-workspace/tree/main/devops/ocp/ibm-z |
+| Workspace Z domain | `devops/ocp/ibm-z/` in [my-ai-workspace](https://github.com/hhellbusch/my-ai-workspace) |
+| CIM ABI LPAR runbook | `devops/ocp/ibm-z/cim-abi-lpar.md` |
 | Code review notes | `devops/ocp/ibm-z/ansible-openshift-provisioning-review.md` (workspace) |
 
 ---
