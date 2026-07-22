@@ -1,0 +1,48 @@
+---
+- name: Parse HiperSockets device id for chzdev
+  ansible.builtin.set_fact:
+    lpar_hipersockets_bastion_chzdev_dev: >-
+      {{ lpar_hipersockets_bastion_subchannels.split(',')[0].split('.')[-1] }}-{{
+      lpar_hipersockets_bastion_subchannels.split(',')[-1].split('.')[-1] }}
+
+- name: Enable HiperSockets device on bastion
+  ansible.builtin.shell: chzdev -e "{{ lpar_hipersockets_bastion_chzdev_dev }}" layer2=1
+  changed_when: true
+  ignore_errors: true
+
+- name: Add internal IP on HiperSockets interface
+  ansible.builtin.shell: >-
+    ip addr add "{{ lpar_hipersockets_bastion_internal_ip }}"/{{
+    lpar_hipersockets_bastion_internal_prefix }}
+    dev "{{ lpar_hipersockets_bastion_ifname }}"
+  register: lpar_hipersockets_bastion_ip_result
+  failed_when: >-
+    'exists' not in lpar_hipersockets_bastion_ip_result.stderr
+    and lpar_hipersockets_bastion_ip_result.rc != 0
+  ignore_errors: true
+
+- name: Enable IPv4 forwarding on bastion
+  ansible.builtin.lineinfile:
+    path: /etc/sysctl.conf
+    regexp: '^net\.ipv4\.ip_forward'
+    line: 'net.ipv4.ip_forward = 1'
+    state: present
+
+- name: Reload sysctl settings
+  ansible.builtin.command: sysctl -p
+  changed_when: false
+
+- name: Enable firewalld masquerade
+  ansible.builtin.shell: firewall-cmd --permanent --zone=public --add-masquerade
+  changed_when: true
+
+- name: Reload firewalld
+  ansible.builtin.shell: firewall-cmd --reload
+  changed_when: true
+
+- name: Add iptables MASQUERADE on egress interface
+  ansible.builtin.shell: >-
+    iptables -t nat -A POSTROUTING
+    -o "{{ lpar_hipersockets_bastion_egress_interface }}"
+    -j MASQUERADE
+  changed_when: true

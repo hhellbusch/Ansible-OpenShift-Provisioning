@@ -1,37 +1,13 @@
 ---
 
-- name: Configuring  Hipersockets interface 
-  ansible.builtin.shell: chzdev -e "{{ hcp.data_plane.lpar.nodes[item].hipersockets.subchannels.split(',')[0].split('.')[-1] }}-{{ hcp.data_plane.lpar.nodes[item].hipersockets.subchannels.split(',')[-1].split('.')[-1] }}" layer2=1
-  when: hcp.data_plane.lpar.network_mode | lower == 'hipersockets'
-  ignore_errors: true
-
-- name: Adding internal IP address to bastion 
-  ansible.builtin.shell: ip addr add "{{ hcp.bastion_params.internal_ip }}"/24 dev "{{ hcp.data_plane.lpar.nodes[item].hipersockets.ifname }}"
-  register: ip_result
-  when: hcp.data_plane.lpar.network_mode | lower == 'hipersockets'
-  failed_when: "'exists' not in ip_result.stderr and ip_result.rc != 0"
-  ignore_errors: true
-
-- name: Enable IP Forwarding on the bastion
-  ansible.builtin.lineinfile:
-    path: /etc/sysctl.conf
-    regexp: '^net\.ipv4\.ip_forward'
-    line: 'net.ipv4.ip_forward = 1'
-    state: present
-  when: hcp.data_plane.lpar.network_mode | lower == 'hipersockets'
-
-- name: Reload sysctl settings
-  ansible.builtin.command: sysctl -p
-  when: hcp.data_plane.lpar.network_mode | lower == 'hipersockets'
-
-- name: Add masquerade in firewalld
-  ansible.builtin.shell: firewall-cmd --permanent --zone=public --add-masquerade
-
-- name: Reload firewalld
-  ansible.builtin.shell: firewall-cmd --reload
-
-- name: Allow masquerade on bastion 
-  ansible.builtin.shell: sudo iptables -t nat -A POSTROUTING -o "{{ hcp.bastion_params.interface }}" -j MASQUERADE
+- name: Configure bastion HiperSockets forwarding for LPAR HCP agent boot
+  ansible.builtin.include_role:
+    name: lpar_hipersockets_bastion
+  vars:
+    lpar_hipersockets_bastion_subchannels: "{{ hcp.data_plane.lpar.nodes[item].hipersockets.subchannels }}"
+    lpar_hipersockets_bastion_internal_ip: "{{ hcp.bastion_params.internal_ip }}"
+    lpar_hipersockets_bastion_ifname: "{{ hcp.data_plane.lpar.nodes[item].hipersockets.ifname }}"
+    lpar_hipersockets_bastion_egress_interface: "{{ hcp.bastion_params.interface }}"
   when: hcp.data_plane.lpar.network_mode | lower == 'hipersockets'
 
 - name: Creating agents 

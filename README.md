@@ -1,4 +1,9 @@
 # Ansible-Automated OpenShift Provisioning on IBM zSystems / LinuxONE
+
+> **Fork notice:** This is [hhellbusch's private fork](FORK.md) of [IBM/Ansible-OpenShift-Provisioning](https://github.com/IBM/Ansible-OpenShift-Provisioning).  
+> LPAR-focused maintainability refactors and AI-agent workflow — see [`AGENTS.md`](AGENTS.md) and [`REFACTORING.md`](REFACTORING.md).  
+> Operator runbooks: https://ibm.github.io/Ansible-OpenShift-Provisioning/
+
 The documentation for this project can be found [here](https://ibm.github.io/Ansible-OpenShift-Provisioning/).
 
 **Supported Hypervisors:** KVM, LPAR, z/VM  

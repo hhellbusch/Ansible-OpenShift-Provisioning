@@ -1,0 +1,14 @@
+---
+# Subchannel spec, e.g. "0.0.0600,0.0.0601" — used to build chzdev device id
+lpar_hipersockets_bastion_subchannels: ""
+
+# Bastion internal HiperSockets address (without prefix)
+lpar_hipersockets_bastion_internal_ip: ""
+
+lpar_hipersockets_bastion_internal_prefix: 24
+
+# Interface name on bastion, e.g. enc600
+lpar_hipersockets_bastion_ifname: ""
+
+# Egress interface for iptables MASQUERADE, e.g. eth0
+lpar_hipersockets_bastion_egress_interface: ""
