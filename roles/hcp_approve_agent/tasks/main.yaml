@@ -1,0 +1,46 @@
+---
+- name: Wait for unapproved agent to register
+  ansible.builtin.shell: >-
+    oc get agents -n {{ hcp_approve_agent_namespace }}
+    --no-headers -o custom-columns=NAME:.metadata.name,APPROVED:.spec.approved
+    | awk '$2 == "false"' | wc -l
+  register: hcp_approve_agent_count
+  until: hcp_approve_agent_count.stdout | int == 1
+  retries: 40
+  delay: 10
+  changed_when: false
+
+- name: Get unapproved agent name
+  ansible.builtin.shell: >-
+    oc get agents -n {{ hcp_approve_agent_namespace }}
+    --no-headers -o custom-columns=NAME:.metadata.name,APPROVED:.spec.approved
+    | awk '$2 == "false"'
+  register: hcp_approve_agent_name
+  changed_when: false
+
+- name: Resolve installation disk path from agent inventory
+  ansible.builtin.shell: >-
+    oc get agents -n {{ hcp_approve_agent_namespace }} -o json
+    | jq -r '.items[].metadata.annotations["agent.agent-install.openshift.io/inventory"]
+    | fromjson | .disks[]
+    | select(.by_path == "/dev/disk/by-path/{{ hcp_approve_agent_installation_disk_path | lower }}")
+    | .path'
+  register: hcp_approve_agent_disk_path
+  when: hcp_approve_agent_installation_disk_path | length > 0
+  changed_when: false
+
+- name: Approve agent with installation disk
+  ansible.builtin.shell: >-
+    oc -n {{ hcp_approve_agent_namespace }} patch agent
+    {{ hcp_approve_agent_name.stdout.split(' ')[0] }}
+    -p '{"spec":{"installation_disk_id":"{{ hcp_approve_agent_disk_path.stdout }}","approved":true,"hostname":"{{ hcp_approve_agent_hostname }}"}}'
+    --type merge
+  when: hcp_approve_agent_installation_disk_path | length > 0
+
+- name: Approve agent
+  ansible.builtin.shell: >-
+    oc -n {{ hcp_approve_agent_namespace }} patch agent
+    {{ hcp_approve_agent_name.stdout.split(' ')[0] }}
+    -p '{"spec":{"approved":true,"hostname":"{{ hcp_approve_agent_hostname }}"}}'
+    --type merge
+  when: hcp_approve_agent_installation_disk_path | length == 0

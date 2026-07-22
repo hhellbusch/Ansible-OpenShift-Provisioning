@@ -1,0 +1,39 @@
+---
+name: Playbook syntax check
+
+on:
+  pull_request:
+    paths:
+      - 'playbooks/**'
+      - 'roles/**'
+      - '.github/workflows/syntax-check.yaml'
+  push:
+    branches:
+      - main
+    paths:
+      - 'playbooks/**'
+      - 'roles/**'
+
+jobs:
+  syntax-check:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+
+      - name: Install Ansible
+        run: pip install ansible-core
+
+      - name: Syntax-check all playbooks
+        run: |
+          set -euo pipefail
+          shopt -s nullglob
+          for playbook in playbooks/*.yaml playbooks/*.yml; do
+            echo "Checking ${playbook}"
+            ansible-playbook --syntax-check "${playbook}"
+          done

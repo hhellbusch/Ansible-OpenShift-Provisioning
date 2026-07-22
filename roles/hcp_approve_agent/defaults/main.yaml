@@ -1,0 +1,10 @@
+---
+# Namespace where agents register for the hosted cluster
+hcp_approve_agent_namespace: "{{ hcp.control_plane.hosted_cluster_name }}-agents"
+
+# FQDN assigned to the agent on approval (required)
+hcp_approve_agent_hostname: ""
+
+# Optional: by-path suffix (without /dev/disk/by-path/) for LPAR disk selection.
+# When empty, approval omits installation_disk_id.
+hcp_approve_agent_installation_disk_path: ""
